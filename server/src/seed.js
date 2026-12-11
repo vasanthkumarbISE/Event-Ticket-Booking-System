@@ -17,10 +17,10 @@ db.prepare(`
   ON CONFLICT(email) DO UPDATE SET password_hash = excluded.password_hash, role = 'admin'
 `).run(process.env.ADMIN_NAME || "Event Admin", process.env.ADMIN_EMAIL.trim().toLowerCase(), passwordHash, new Date().toISOString());
 const sampleEvents = [
-  ["AFTERGLOW-01", "Afterglow — Live at The Foundry", "The Foundry", "concert", 12, 49],
-  ["IDEAS-2027", "Designing What's Next", "The Assembly", "conference", 20, 35],
-  ["HOME-COURT", "The Home Stretch", "Riverside Arena", "sports", 27, 28],
-  ["MIDNIGHT-STAGE", "A Midsummer Night's Dream", "The Lantern Theatre", "theatre", 35, 42]
+  ["CARNATIC-NIGHT", "Carnatic Vocal Concert: Ragas at Dusk", "Music Academy, Chennai", "concert", 12, 750],
+  ["RAAG-YAMAN", "Hindustani Classical: Raag Yaman", "NCPA, Mumbai", "concert", 20, 1200],
+  ["SITAR-TABLA", "Sitar & Tabla Jugalbandi", "Ravindra Natya Mandir, Mumbai", "concert", 27, 900],
+  ["BHARATANATYAM", "Bharatanatyam: Stories in Motion", "Kalakshetra, Chennai", "theatre", 35, 650]
 ];
 const insertEvent = db.prepare(`
   INSERT OR IGNORE INTO events (code, name, venue, category, starts_at, ticket_price, seats_available)

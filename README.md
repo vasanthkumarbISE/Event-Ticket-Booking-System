@@ -29,7 +29,7 @@ Use Node.js 22.5 or newer (the project was tested with Node 24.14.1) and npm.
    npm run seed
    ```
 
-   The seed command creates or updates the administrator and adds four upcoming sample events. It refuses to run without the admin email and password. Repeat it with the same database to restore the admin password; sample event codes are inserted only once.
+   The seed command creates or updates the administrator and adds four upcoming Indian classical performances at Indian venues, priced in INR. It refuses to run without the admin email and password. Repeat it with the same database to restore the admin password; sample event codes are inserted only once.
 
 3. Start the API and frontend together:
 
@@ -85,19 +85,29 @@ The suite covers registration and login, authorization, duplicate event codes (i
 
 ## Screenshots
 
-Sign-in and event-discovery screenshots captured from the running application. Event artwork is loaded from Unsplash; the gradient overlays remain as a fallback if remote images are unavailable.
+Sign-in and event-discovery screenshots captured from the running application. Event cards use the supplied local artwork; dates appear in the event details rather than on the posters.
 
 ![Sangama sign-in screen](./screenshots/sign-in.png)
 
 ![Sangama event discovery and admin controls](./screenshots/event-discovery.png)
 
-![Sangama mobile event discovery](./screenshots/event-discovery-mobile.png)
-
 ## My AI Usage
 
-I used **GitHub Copilot in VS Code (Copilot SDK)** during this assessment. I used it to help scaffold the API and SPA, draft focused API integration tests before implementing the behavior, iterate on the booking and cancellation rules, and build the responsive interface and setup documentation. I ran the tests and production build and used their results to correct issues rather than treating generated code as verified.
+### AI Tools Used
 
-AI accelerated the initial implementation and helped surface edge cases such as duplicate event codes, preserving inventory after a rejected booking, checking booking ownership, and restoring seats on cancellation. It still required human review: I checked the business rules against the request, refined validation and transaction boundaries, and verified the result with tests and a local run.
+- **GitHub Copilot (Copilot SDK in VS Code):** Used as a coding assistant during implementation and refinement of this project.
+
+### How I Used AI
+
+- **Architecture and backend:** Used Copilot to help shape the Express REST API and persistent SQLite data model, and to work through authentication, authorization, and booking rules.
+- **TDD and API tests:** Used it to draft and refine integration tests with Node's test runner and Supertest for registration, access control, unique event codes, event search, booking inventory, price snapshots, booking ownership, and cancellation. The tests helped identify behavior to correct before considering the API complete.
+- **Frontend:** Used it to build and refine the React, Vite, and Tailwind SPA, including authentication, event discovery and filters, booking management, and admin controls.
+- **Debugging and visual refinement:** Used it to investigate implementation issues and iterate on the Sangama branding, responsive styling, and the supplied Indian classical musicians banner. I verified the UI at desktop and mobile sizes.
+- **Documentation:** Used it to help organize the local setup, API, and test instructions in this README.
+
+### Reflection on Workflow Impact
+
+Copilot accelerated repetitive implementation and test scaffolding and helped me reason through edge cases such as duplicate event codes, rejected bookings leaving seat inventory unchanged, booking ownership, and returning seats after cancellation. AI suggestions still needed review: I checked them against the requirements, refined validation and transaction behavior, and verified the result by running `npm test` (10 passing tests) and `npm run build`. I treated generated code as a starting point, not proof that the behavior was correct.
 
 ## Conversation history for submission
 

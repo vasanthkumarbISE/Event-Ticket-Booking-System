@@ -4,6 +4,7 @@ import App from "./App.jsx";
 import "./styles.css";
 import "./filter-layout.css";
 import "./reference-theme.css";
+import "./party-theme.css";
 
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>
