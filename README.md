@@ -93,7 +93,7 @@ The suite covers registration and login, authorization, duplicate event codes (i
 
 Sign-in and event-discovery screenshots captured from the running application. Event cards use the supplied local artwork; dates appear in the event details rather than on the posters.
 
-![Sangama sign-in screen](./screenshots/sign-in.png)
+![Sangama sign-in screen](./screenshots/sign-in-page.png)
 
 ![Sangama event discovery and admin controls](./screenshots/event-discovery.png)
 
