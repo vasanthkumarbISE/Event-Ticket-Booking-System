@@ -2,6 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 const API = "/api";
 const categories = ["concert", "conference", "sports", "theatre", "other"];
+const posterImages = [
+  "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=1200&q=85",
+  "https://images.unsplash.com/photo-1523580494863-6f3031224c94?auto=format&fit=crop&w=1200&q=85",
+  "https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?auto=format&fit=crop&w=1200&q=85",
+  "https://images.unsplash.com/photo-1540039155733-5bb30b53aa14?auto=format&fit=crop&w=1200&q=85"
+];
 const emptyEvent = {
   code: "",
   name: "",
@@ -275,8 +281,12 @@ function App() {
               const started = date <= new Date();
               const soldOut = item.seatsAvailable === 0;
               return <article className={`event-card event-tone-${index % 4}`} key={item.id}>
-                <div className="event-art"><div className="event-art-orbit" /><span className="event-category">{item.category}</span><span className="event-serial">NO. {String(item.id).padStart(2, "0")}</span><div className="event-art-glyph">{["✳", "◉", "✦", "↗"][index % 4]}</div><div className="event-date-tile"><b>{date.toLocaleDateString("en", { day: "2-digit" })}</b><span>{date.toLocaleDateString("en", { month: "short" }).toUpperCase()}</span></div></div>
-                <div className="event-info"><div className="event-title-row"><h3>{item.name}</h3><span className="event-price">{money(item.ticketPrice)}<small> / ticket</small></span></div><div className="event-meta"><span>◷ &nbsp;{formatDate(item.startsAt, { weekday: "short", month: "short", day: "numeric" })} · {date.toLocaleTimeString("en", { hour: "numeric", minute: "2-digit" })}</span><span>⌖ &nbsp;{item.venue}</span></div><div className="event-actions">{soldOut ? <span className="availability sold-out">Sold out</span> : <><label className="ticket-quantity"><span>Tickets</span><select aria-label={`Tickets for ${item.name}`} value={quantities[item.id] || 1} onChange={(e) => setQuantities({ ...quantities, [item.id]: Number(e.target.value) })}>{Array.from({ length: Math.min(item.seatsAvailable, 8) }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}</select></label><span className="availability">{item.seatsAvailable} left</span><button className="button button-book" disabled={started} onClick={() => book(item)}>{started ? "Started" : "Get tickets"} <span>↗</span></button></>}{isAdmin && <div className="admin-actions"><button title="Edit event" onClick={() => setEventForm({ id: item.id, values: { ...item, startsAt: item.startsAt.slice(0, 16) } })}>Edit</button><button title="Add seats" onClick={() => addSeats(item)}>+ seats</button><button title="Delete event" onClick={() => deleteEvent(item)}>Delete</button></div>}</div></div>
+                <div className="event-art" style={{ backgroundImage: `linear-gradient(180deg, rgba(7, 9, 25, .08) 8%, rgba(7, 9, 25, .22) 35%, rgba(7, 9, 25, .92) 100%), url("${posterImages[index % posterImages.length]}")` }}>
+                  <div className="poster-topline"><span className="event-category">{item.category}</span><span className="event-serial">NO. {String(item.id).padStart(2, "0")}</span></div>
+                  <div className="poster-copy"><span className="poster-date">{formatDate(item.startsAt, { weekday: "long", day: "numeric", month: "long" })}</span><h3>{item.name}</h3><span className="poster-capacity">{soldOut ? "SOLD OUT" : `${item.seatsAvailable} seats available`}</span></div>
+                  <div className="event-date-tile"><b>{date.toLocaleDateString("en", { day: "2-digit" })}</b><span>{date.toLocaleDateString("en", { month: "short" }).toUpperCase()}</span></div>
+                </div>
+                <div className="event-info"><div className="event-title-row"><span className="event-venue">⌖ &nbsp;{item.venue}</span><span className="event-price">{money(item.ticketPrice)}<small> / ticket</small></span></div><div className="event-meta"><span>◷ &nbsp;{date.toLocaleTimeString("en", { hour: "numeric", minute: "2-digit" })}</span></div><div className="event-actions">{soldOut ? <span className="availability sold-out">Sold out</span> : <><label className="ticket-quantity"><span>Tickets</span><select aria-label={`Tickets for ${item.name}`} value={quantities[item.id] || 1} onChange={(e) => setQuantities({ ...quantities, [item.id]: Number(e.target.value) })}>{Array.from({ length: Math.min(item.seatsAvailable, 8) }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}</select></label><span className="availability">{item.seatsAvailable} left</span><button className="button button-book" disabled={started} onClick={() => book(item)}>{started ? "Started" : "Buy ticket"} <span>↗</span></button></>}{isAdmin && <div className="admin-actions"><button title="Edit event" onClick={() => setEventForm({ id: item.id, values: { ...item, startsAt: item.startsAt.slice(0, 16) } })}>Edit</button><button title="Add seats" onClick={() => addSeats(item)}>+ seats</button><button title="Delete event" onClick={() => deleteEvent(item)}>Delete</button></div>}</div></div>
               </article>;
             })}</div> : <div className="empty-state"><div className="empty-mark">✳</div><h3>No plans on the calendar. Yet.</h3><p>Try a different search or check back soon — your next favorite is out there.</p>{isAdmin && <button className="button button-primary" onClick={() => setEventForm({ values: emptyEvent })}>Create the first event <span>↗</span></button>}</div>}
           </section>

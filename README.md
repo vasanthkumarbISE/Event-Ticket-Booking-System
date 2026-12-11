@@ -85,11 +85,13 @@ The suite covers registration and login, authorization, duplicate event codes (i
 
 ## Screenshots
 
-Sign-in and event-discovery screenshots captured from the running application:
+Sign-in and event-discovery screenshots captured from the running application. Event artwork is loaded from Unsplash; the gradient overlays remain as a fallback if remote images are unavailable.
 
 ![Encore sign-in screen](./screenshots/sign-in.png)
 
 ![Encore event discovery and admin controls](./screenshots/event-discovery.png)
+
+![Encore mobile event discovery](./screenshots/event-discovery-mobile.png)
 
 ## My AI Usage
 
