@@ -1,0 +1,298 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+const API = "/api";
+const categories = ["concert", "conference", "sports", "theatre", "other"];
+const emptyEvent = {
+  code: "",
+  name: "",
+  venue: "",
+  category: "concert",
+  startsAt: "",
+  ticketPrice: "",
+  seatsAvailable: ""
+};
+
+async function api(path, { token, ...options } = {}) {
+  const response = await fetch(`${API}${path}`, {
+    ...options,
+    headers: {
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...options.headers
+    }
+  });
+  if (response.status === 204) return null;
+  const payload = await response.json();
+  if (!response.ok) throw new Error(payload.error || "Something went wrong. Please try again.");
+  return payload;
+}
+
+function formatDate(value, options = {}) {
+  return new Intl.DateTimeFormat("en", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    ...options
+  }).format(new Date(value));
+}
+
+function money(value) {
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(value);
+}
+
+function App() {
+  const [session, setSession] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("encore-session") || "null");
+    } catch {
+      return null;
+    }
+  });
+  const [page, setPage] = useState("events");
+  const [events, setEvents] = useState([]);
+  const [bookings, setBookings] = useState([]);
+  const [filters, setFilters] = useState({ name: "", category: "", venue: "", from: "", to: "", minPrice: "", maxPrice: "" });
+  const [authMode, setAuthMode] = useState("login");
+  const [authValues, setAuthValues] = useState({ name: "", email: "", password: "" });
+  const [quantities, setQuantities] = useState({});
+  const [eventForm, setEventForm] = useState(null);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const token = session?.token;
+  const isAdmin = session?.user?.role === "admin";
+  const eventCountLabel = useMemo(() => `${events.length} ${events.length === 1 ? "experience" : "experiences"}`, [events.length]);
+
+  const loadEvents = useCallback(async (search = false) => {
+    if (!token) return;
+    const query = new URLSearchParams();
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value) query.set(key, value);
+    });
+    const endpoint = search && query.size ? `/events/search?${query}` : "/events";
+    const result = await api(endpoint, { token });
+    setEvents(result);
+  }, [filters, token]);
+
+  const loadBookings = useCallback(async () => {
+    if (!token) return;
+    setBookings(await api("/bookings/me", { token }));
+  }, [token]);
+
+  useEffect(() => {
+    if (!token) return;
+    setError("");
+    Promise.all([
+      api("/events", { token }).then(setEvents),
+      api("/bookings/me", { token }).then(setBookings)
+    ]).catch((reason) => setError(reason.message));
+  }, [token]);
+
+  async function submitAuth(event) {
+    event.preventDefault();
+    setError("");
+    setBusy(true);
+    try {
+      const result = await api(`/auth/${authMode === "register" ? "register" : "login"}`, {
+        method: "POST",
+        body: JSON.stringify(authValues)
+      });
+      setSession(result);
+      localStorage.setItem("encore-session", JSON.stringify(result));
+      setNotice(`Welcome${result.user.name ? `, ${result.user.name.split(" ")[0]}` : ""}. Your next great night is waiting.`);
+    } catch (reason) {
+      setError(reason.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function signOut() {
+    localStorage.removeItem("encore-session");
+    setSession(null);
+    setPage("events");
+    setEvents([]);
+    setBookings([]);
+    setNotice("");
+  }
+
+  async function book(eventItem) {
+    const quantity = Number(quantities[eventItem.id] || 1);
+    setError("");
+    try {
+      const result = await api(`/events/${eventItem.id}/book`, {
+        token,
+        method: "POST",
+        body: JSON.stringify({ tickets: quantity })
+      });
+      setNotice(`${quantity} ${quantity === 1 ? "ticket" : "tickets"} secured — ${money(result.totalPrice)} total.`);
+      await Promise.all([loadEvents(), loadBookings()]);
+    } catch (reason) {
+      setError(reason.message);
+    }
+  }
+
+  async function cancelBooking(bookingId) {
+    setError("");
+    try {
+      await api(`/bookings/${bookingId}/cancel`, { token, method: "POST" });
+      setNotice("Booking cancelled. Your seats are back on sale.");
+      await Promise.all([loadBookings(), loadEvents()]);
+    } catch (reason) {
+      setError(reason.message);
+    }
+  }
+
+  async function saveEvent(event) {
+    event.preventDefault();
+    const form = eventForm;
+    const payload = {
+      ...form.values,
+      ticketPrice: Number(form.values.ticketPrice),
+      seatsAvailable: Number(form.values.seatsAvailable),
+      startsAt: new Date(form.values.startsAt).toISOString()
+    };
+    setError("");
+    try {
+      if (form.id) {
+        await api(`/events/${form.id}`, { token, method: "PUT", body: JSON.stringify(payload) });
+        setNotice("Event details updated.");
+      } else {
+        await api("/events", { token, method: "POST", body: JSON.stringify(payload) });
+        setNotice("Your event is live.");
+      }
+      setEventForm(null);
+      await loadEvents();
+    } catch (reason) {
+      setError(reason.message);
+    }
+  }
+
+  async function deleteEvent(eventItem) {
+    if (!window.confirm(`Delete "${eventItem.name}"? Events with existing bookings cannot be removed.`)) return;
+    try {
+      await api(`/events/${eventItem.id}`, { token, method: "DELETE" });
+      setNotice("Event removed.");
+      await loadEvents();
+    } catch (reason) {
+      setError(reason.message);
+    }
+  }
+
+  async function addSeats(eventItem) {
+    const seats = Number(window.prompt(`How many seats should be added to ${eventItem.name}?`));
+    if (!Number.isInteger(seats) || seats < 1) return;
+    try {
+      await api(`/events/${eventItem.id}/add-seats`, { token, method: "POST", body: JSON.stringify({ seats }) });
+      setNotice(`${seats} seats added.`);
+      await loadEvents();
+    } catch (reason) {
+      setError(reason.message);
+    }
+  }
+
+  if (!token) {
+    return (
+      <main className="auth-page min-h-screen">
+        <div className="auth-showcase">
+          <a className="brand brand-light" href="#"><span className="brand-mark">e</span> encore<span className="brand-period">.</span></a>
+          <div className="showcase-copy">
+            <div className="eyebrow eyebrow-light"><span className="eyebrow-dot" /> LIVE A LITTLE</div>
+            <h1>Make room<br />for <em>memories.</em></h1>
+            <p>One good night can turn into your favorite story. Find the people, places, and moments that move you.</p>
+            <div className="showcase-proof"><div className="avatar-stack"><span>J</span><span>M</span><span>A</span><span>+</span></div><span>Good nights are better together</span></div>
+          </div>
+          <div className="showcase-footer"><span>01 — FIND YOUR THING</span><span>02 — BRING YOUR PEOPLE</span><span>03 — MAKE A NIGHT OF IT</span></div>
+          <div className="showcase-orb orb-one" /><div className="showcase-orb orb-two" />
+        </div>
+        <section className="auth-panel">
+          <div className="auth-topline"><span>YOUR NEXT NIGHT OUT</span><span>EST. FOR THE MOMENT</span></div>
+          <form className="auth-card" onSubmit={submitAuth}>
+            <div className="eyebrow"><span className="eyebrow-dot" /> {authMode === "login" ? "WELCOME BACK" : "A GOOD PLACE TO START"}</div>
+            <h2>{authMode === "login" ? "Pick up where\nthe fun starts." : "Your people are\nwaiting."}</h2>
+            <p className="form-intro">{authMode === "login" ? "Sign in to discover what's happening near you." : "Create an account and find your next favorite thing."}</p>
+            {authMode === "register" && <label>Your name<input value={authValues.name} onChange={(e) => setAuthValues({ ...authValues, name: e.target.value })} autoComplete="name" required placeholder="Alex Morgan" /></label>}
+            <label>Email address<input type="email" value={authValues.email} onChange={(e) => setAuthValues({ ...authValues, email: e.target.value })} autoComplete="email" required placeholder="you@example.com" /></label>
+            <label>Password<input type="password" value={authValues.password} onChange={(e) => setAuthValues({ ...authValues, password: e.target.value })} autoComplete={authMode === "login" ? "current-password" : "new-password"} minLength={8} required placeholder="At least 8 characters" /></label>
+            {error && <div className="alert alert-error" role="alert">{error}</div>}
+            <button className="button button-primary button-wide" disabled={busy}>{busy ? "One moment..." : authMode === "login" ? "Sign in to Encore" : "Create your account"} <span>↗</span></button>
+            <p className="auth-switch">{authMode === "login" ? "New around here?" : "Already have an account?"} <button type="button" onClick={() => { setError(""); setAuthMode(authMode === "login" ? "register" : "login"); }}> {authMode === "login" ? "Create an account" : "Sign in"}</button></p>
+            <div className="trust-line"><span>◈</span> Your seat is yours. Your data stays yours.</div>
+          </form>
+          <div className="auth-bottom"><span>GOOD THINGS HAPPEN OFFLINE.</span><span>© ENCORE 2025</span></div>
+        </section>
+      </main>
+    );
+  }
+
+  return (
+    <div className="app-shell min-h-screen">
+      <header className="topbar">
+        <a className="brand" href="#" onClick={() => setPage("events")}><span className="brand-mark">e</span> encore<span className="brand-period">.</span></a>
+        <nav className="main-nav" aria-label="Main navigation">
+          <button className={page === "events" ? "nav-link active" : "nav-link"} onClick={() => setPage("events")}>Discover</button>
+          <button className={page === "bookings" ? "nav-link active" : "nav-link"} onClick={() => setPage("bookings")}>My tickets <span className="nav-count">{bookings.filter((item) => item.status === "confirmed").length}</span></button>
+        </nav>
+        <div className="user-area"><span className="user-greeting">Hey, {session.user.name.split(" ")[0]}</span><span className="user-avatar">{session.user.name.slice(0, 1).toUpperCase()}</span><button className="quiet-button" onClick={signOut}>Sign out</button></div>
+      </header>
+
+      <main className="content-wrap">
+        {notice && <div className="notice" role="status"><span>✦</span> {notice}<button onClick={() => setNotice("")} aria-label="Dismiss notification">×</button></div>}
+        {error && <div className="alert alert-error page-alert" role="alert">{error}<button onClick={() => setError("")} aria-label="Dismiss error">×</button></div>}
+
+        {page === "events" ? <>
+          <section className="welcome-hero">
+            <div className="hero-text">
+              <div className="eyebrow eyebrow-light"><span className="eyebrow-dot" /> YOUR CITY, YOUR CALL</div>
+              <h1>There’s a night<br />with <em>your name on it.</em></h1>
+              <p>Find the experiences worth talking about tomorrow.</p>
+              <div className="hero-tags"><span>Live music</span><span>Big ideas</span><span>Game day</span><span>Stage lights</span></div>
+            </div>
+            <div className="hero-art" aria-hidden="true"><div className="hero-sun" /><div className="hero-ring ring-a" /><div className="hero-ring ring-b" /><div className="hero-sticker">MAKE<br />TONIGHT<br /><em>COUNT</em></div><div className="hero-art-caption">GOOD PLANS<br />START HERE <span>↙</span></div></div>
+            <div className="hero-footnote"><span>CURATED FOR THE CURIOUS</span><span>SCROLL A LITTLE. FEEL A LOT. ↓</span></div>
+          </section>
+
+          <section className="discover-section">
+            <div className="section-heading">
+              <div><div className="eyebrow"><span className="eyebrow-dot" /> THE GOOD STUFF</div><h2>Find your next <em>favorite.</em></h2></div>
+              <span className="result-count">{eventCountLabel}</span>
+            </div>
+            <form className="filter-bar" onSubmit={(e) => { e.preventDefault(); loadEvents(true).catch((reason) => setError(reason.message)); }}>
+              <label className="filter-search"><span>⌕</span><input aria-label="Search events" placeholder="Artist, event, or venue" value={filters.name} onChange={(e) => setFilters({ ...filters, name: e.target.value })} /></label>
+              <select aria-label="Category" value={filters.category} onChange={(e) => setFilters({ ...filters, category: e.target.value })}><option value="">All kinds</option>{categories.map((category) => <option key={category} value={category}>{category[0].toUpperCase() + category.slice(1)}</option>)}</select>
+              <input aria-label="Venue" placeholder="Venue" value={filters.venue} onChange={(e) => setFilters({ ...filters, venue: e.target.value })} />
+              <input aria-label="From date" title="From date" type="date" value={filters.from} onChange={(e) => setFilters({ ...filters, from: e.target.value })} />
+              <input aria-label="To date" title="To date" type="date" value={filters.to} onChange={(e) => setFilters({ ...filters, to: e.target.value })} />
+              <input aria-label="Minimum price" title="Minimum price" type="number" min="0" placeholder="Min $" value={filters.minPrice} onChange={(e) => setFilters({ ...filters, minPrice: e.target.value })} />
+              <input aria-label="Maximum price" title="Maximum price" type="number" min="0" placeholder="Max $" value={filters.maxPrice} onChange={(e) => setFilters({ ...filters, maxPrice: e.target.value })} />
+              <button className="button button-dark" type="submit">Find events <span>↗</span></button>
+            </form>
+            <div className="events-toolbar"><p>Showing what’s coming up</p>{isAdmin && <button className="button button-primary" onClick={() => setEventForm({ values: emptyEvent })}><span>＋</span> Create event</button>}</div>
+            {events.length ? <div className="event-grid">{events.map((item, index) => {
+              const date = new Date(item.startsAt);
+              const started = date <= new Date();
+              const soldOut = item.seatsAvailable === 0;
+              return <article className={`event-card event-tone-${index % 4}`} key={item.id}>
+                <div className="event-art"><div className="event-art-orbit" /><span className="event-category">{item.category}</span><span className="event-serial">NO. {String(item.id).padStart(2, "0")}</span><div className="event-art-glyph">{["✳", "◉", "✦", "↗"][index % 4]}</div><div className="event-date-tile"><b>{date.toLocaleDateString("en", { day: "2-digit" })}</b><span>{date.toLocaleDateString("en", { month: "short" }).toUpperCase()}</span></div></div>
+                <div className="event-info"><div className="event-title-row"><h3>{item.name}</h3><span className="event-price">{money(item.ticketPrice)}<small> / ticket</small></span></div><div className="event-meta"><span>◷ &nbsp;{formatDate(item.startsAt, { weekday: "short", month: "short", day: "numeric" })} · {date.toLocaleTimeString("en", { hour: "numeric", minute: "2-digit" })}</span><span>⌖ &nbsp;{item.venue}</span></div><div className="event-actions">{soldOut ? <span className="availability sold-out">Sold out</span> : <><label className="ticket-quantity"><span>Tickets</span><select aria-label={`Tickets for ${item.name}`} value={quantities[item.id] || 1} onChange={(e) => setQuantities({ ...quantities, [item.id]: Number(e.target.value) })}>{Array.from({ length: Math.min(item.seatsAvailable, 8) }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}</select></label><span className="availability">{item.seatsAvailable} left</span><button className="button button-book" disabled={started} onClick={() => book(item)}>{started ? "Started" : "Get tickets"} <span>↗</span></button></>}{isAdmin && <div className="admin-actions"><button title="Edit event" onClick={() => setEventForm({ id: item.id, values: { ...item, startsAt: item.startsAt.slice(0, 16) } })}>Edit</button><button title="Add seats" onClick={() => addSeats(item)}>+ seats</button><button title="Delete event" onClick={() => deleteEvent(item)}>Delete</button></div>}</div></div>
+              </article>;
+            })}</div> : <div className="empty-state"><div className="empty-mark">✳</div><h3>No plans on the calendar. Yet.</h3><p>Try a different search or check back soon — your next favorite is out there.</p>{isAdmin && <button className="button button-primary" onClick={() => setEventForm({ values: emptyEvent })}>Create the first event <span>↗</span></button>}</div>}
+          </section>
+          <footer className="site-footer"><a className="brand" href="#"><span className="brand-mark">e</span> encore<span className="brand-period">.</span></a><span>THE BEST STORIES START WITH “REMEMBER THAT NIGHT?”</span><span>© 2025 ENCORE</span></footer>
+        </> : <section className="bookings-page">
+          <div className="eyebrow"><span className="eyebrow-dot" /> YOUR GOOD PLANS</div><div className="section-heading"><div><h1>Your tickets. Your <em>moments.</em></h1><p className="section-subtitle">Everything you’ve booked, all in one place.</p></div><button className="button button-dark" onClick={() => setPage("events")}>Find another night <span>↗</span></button></div>
+          {bookings.length ? <div className="booking-list">{bookings.map((item) => {
+            const canCancel = item.status === "confirmed" && new Date(item.startsAt) > new Date();
+            return <article className="booking-card" key={item.id}><div className={`booking-mark event-tone-${item.id % 4}`}>✳</div><div className="booking-details"><span className="booking-code">ENCORE TICKET · #{String(item.id).padStart(5, "0")}</span><h3>{item.eventName}</h3><p>{formatDate(item.startsAt)} · {item.venue}</p><div className="booking-facts"><span>{item.tickets} {item.tickets === 1 ? "ticket" : "tickets"}</span><span>{money(item.totalPrice)}</span><span>Booked {formatDate(item.bookedAt, { month: "short", day: "numeric", year: "numeric" })}</span></div></div><div className="booking-side"><span className={`status-pill status-${item.status}`}>{item.status}</span>{canCancel && <button className="cancel-button" onClick={() => cancelBooking(item.id)}>Cancel booking</button>}</div></article>;
+          })}</div> : <div className="empty-state"><div className="empty-mark">↗</div><h3>Your next favorite is still out there.</h3><p>When you find a show worth going to, your tickets will show up here.</p><button className="button button-primary" onClick={() => setPage("events")}>Explore what's on <span>↗</span></button></div>}
+        </section>}
+      </main>
+
+      {eventForm && <div className="modal-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setEventForm(null); }}><form className="event-modal" onSubmit={saveEvent}><div className="modal-heading"><div><div className="eyebrow"><span className="eyebrow-dot" /> EVENT MANAGEMENT</div><h2>{eventForm.id ? "Edit the details." : "Put it on the calendar."}</h2></div><button type="button" className="modal-close" onClick={() => setEventForm(null)} aria-label="Close">×</button></div>{[["code", "Event code", "EXAMPLE-001"], ["name", "Event name", "The event everyone talks about"], ["venue", "Venue", "The Grand Hall"]].map(([key, label, placeholder]) => <label key={key}>{label}<input required value={eventForm.values[key] ?? ""} placeholder={placeholder} onChange={(e) => setEventForm({ ...eventForm, values: { ...eventForm.values, [key]: e.target.value } })} /></label>)}<div className="form-two-col"><label>Category<select value={eventForm.values.category} onChange={(e) => setEventForm({ ...eventForm, values: { ...eventForm.values, category: e.target.value } })}>{categories.map((category) => <option key={category} value={category}>{category}</option>)}</select></label><label>Starts at<input type="datetime-local" required value={eventForm.values.startsAt || ""} onChange={(e) => setEventForm({ ...eventForm, values: { ...eventForm.values, startsAt: e.target.value } })} /></label><label>Ticket price<input type="number" min="0" step="0.01" required value={eventForm.values.ticketPrice ?? ""} onChange={(e) => setEventForm({ ...eventForm, values: { ...eventForm.values, ticketPrice: e.target.value } })} /></label><label>Available seats<input type="number" min="0" step="1" required value={eventForm.values.seatsAvailable ?? ""} onChange={(e) => setEventForm({ ...eventForm, values: { ...eventForm.values, seatsAvailable: e.target.value } })} /></label></div><div className="modal-actions"><button type="button" className="button button-soft" onClick={() => setEventForm(null)}>Cancel</button><button className="button button-primary">{eventForm.id ? "Save changes" : "Publish event"} <span>↗</span></button></div></form></div>}
+    </div>
+  );
+}
+
+export default App;

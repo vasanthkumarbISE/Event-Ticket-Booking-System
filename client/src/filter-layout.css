@@ -1,0 +1,8 @@
+@media (min-width: 851px) {
+  .filter-bar {
+    grid-template-columns:
+      minmax(165px, 1.25fr) minmax(90px, 0.7fr) minmax(100px, 0.8fr)
+      minmax(105px, 0.8fr) minmax(105px, 0.8fr) minmax(72px, 0.48fr)
+      minmax(72px, 0.48fr) auto;
+  }
+}
