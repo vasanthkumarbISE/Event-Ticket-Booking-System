@@ -50,6 +50,12 @@ npm start
 
 The Express server serves the built SPA from `dist/` when the directory exists, as well as the API. Configure `JWT_SECRET`, `DATABASE_PATH`, and `PORT` in the deployment environment. Run `npm run seed` once against the chosen production database to provision the administrator.
 
+### Free Render demo deployment
+
+The repository includes a Render Blueprint in `render.yaml`. To deploy it, connect this GitHub repository in the Render Dashboard and create a Blueprint from that file. Render generates `JWT_SECRET`; enter `ADMIN_EMAIL` and `ADMIN_PASSWORD` directly in Render when prompted. The service seeds the administrator and sample events on startup.
+
+This uses Render's Free web service with the existing SQLite database on its temporary filesystem. Free services sleep after inactivity, and their local files can be lost when they sleep or redeploy. Sangama will reseed the sample events and administrator at startup, but registered users and bookings can be lost. The first request after sleeping may take about a minute. This setup is for a demo, not durable production use. See [Render's free-instance limitations](https://render.com/docs/free).
+
 ## API
 
 All event and booking endpoints require `Authorization: Bearer <token>`. Admin-only endpoints additionally check the user's role on the server. Registering with a `role` field never grants administrator access.
