@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 const API = "/api";
+const SESSION_KEY = "sangama-session";
+const LEGACY_SESSION_KEY = "encore-session";
 const categories = ["concert", "conference", "sports", "theatre", "other"];
 const posterImages = [
   "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=1200&q=85",
@@ -47,14 +49,25 @@ function money(value) {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(value);
 }
 
-function App() {
-  const [session, setSession] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem("encore-session") || "null");
-    } catch {
-      return null;
+function getStoredSession() {
+  try {
+    const stored = localStorage.getItem(SESSION_KEY);
+    const legacy = stored ? null : localStorage.getItem(LEGACY_SESSION_KEY);
+    const serialized = stored || legacy;
+    if (!serialized) return null;
+    const session = JSON.parse(serialized);
+    if (!stored && legacy) {
+      localStorage.setItem(SESSION_KEY, legacy);
+      localStorage.removeItem(LEGACY_SESSION_KEY);
     }
-  });
+    return session;
+  } catch {
+    return null;
+  }
+}
+
+function App() {
+  const [session, setSession] = useState(getStoredSession);
   const [page, setPage] = useState("events");
   const [events, setEvents] = useState([]);
   const [bookings, setBookings] = useState([]);
@@ -106,7 +119,8 @@ function App() {
         body: JSON.stringify(authValues)
       });
       setSession(result);
-      localStorage.setItem("encore-session", JSON.stringify(result));
+      localStorage.setItem(SESSION_KEY, JSON.stringify(result));
+      localStorage.removeItem(LEGACY_SESSION_KEY);
       setNotice(`Welcome${result.user.name ? `, ${result.user.name.split(" ")[0]}` : ""}. Your next great night is waiting.`);
     } catch (reason) {
       setError(reason.message);
@@ -116,7 +130,8 @@ function App() {
   }
 
   function signOut() {
-    localStorage.removeItem("encore-session");
+    localStorage.removeItem(SESSION_KEY);
+    localStorage.removeItem(LEGACY_SESSION_KEY);
     setSession(null);
     setPage("events");
     setEvents([]);
@@ -203,7 +218,7 @@ function App() {
     return (
       <main className="auth-page min-h-screen">
         <div className="auth-showcase">
-          <a className="brand brand-light" href="#"><span className="brand-mark">e</span> encore<span className="brand-period">.</span></a>
+          <a className="brand brand-light" href="#"><span className="brand-mark">s</span> sangama</a>
           <div className="showcase-copy">
             <div className="eyebrow eyebrow-light"><span className="eyebrow-dot" /> LIVE A LITTLE</div>
             <h1>Make room<br />for <em>memories.</em></h1>
@@ -223,11 +238,11 @@ function App() {
             <label>Email address<input type="email" value={authValues.email} onChange={(e) => setAuthValues({ ...authValues, email: e.target.value })} autoComplete="email" required placeholder="you@example.com" /></label>
             <label>Password<input type="password" value={authValues.password} onChange={(e) => setAuthValues({ ...authValues, password: e.target.value })} autoComplete={authMode === "login" ? "current-password" : "new-password"} minLength={8} required placeholder="At least 8 characters" /></label>
             {error && <div className="alert alert-error" role="alert">{error}</div>}
-            <button className="button button-primary button-wide" disabled={busy}>{busy ? "One moment..." : authMode === "login" ? "Sign in to Encore" : "Create your account"} <span>↗</span></button>
+            <button className="button button-primary button-wide" disabled={busy}>{busy ? "One moment..." : authMode === "login" ? "Sign in to Sangama" : "Create your account"} <span>↗</span></button>
             <p className="auth-switch">{authMode === "login" ? "New around here?" : "Already have an account?"} <button type="button" onClick={() => { setError(""); setAuthMode(authMode === "login" ? "register" : "login"); }}> {authMode === "login" ? "Create an account" : "Sign in"}</button></p>
             <div className="trust-line"><span>◈</span> Your seat is yours. Your data stays yours.</div>
           </form>
-          <div className="auth-bottom"><span>GOOD THINGS HAPPEN OFFLINE.</span><span>© ENCORE 2025</span></div>
+          <div className="auth-bottom"><span>GOOD THINGS HAPPEN OFFLINE.</span><span>© 2026 SANGAMA</span></div>
         </section>
       </main>
     );
@@ -236,7 +251,7 @@ function App() {
   return (
     <div className="app-shell min-h-screen">
       <header className="topbar">
-        <a className="brand" href="#" onClick={() => setPage("events")}><span className="brand-mark">e</span> encore<span className="brand-period">.</span></a>
+        <a className="brand" href="#" onClick={() => setPage("events")}><span className="brand-mark">s</span> sangama</a>
         <nav className="main-nav" aria-label="Main navigation">
           <button className={page === "events" ? "nav-link active" : "nav-link"} onClick={() => setPage("events")}>Discover</button>
           <button className={page === "bookings" ? "nav-link active" : "nav-link"} onClick={() => setPage("bookings")}>My tickets <span className="nav-count">{bookings.filter((item) => item.status === "confirmed").length}</span></button>
@@ -290,12 +305,12 @@ function App() {
               </article>;
             })}</div> : <div className="empty-state"><div className="empty-mark">✳</div><h3>No plans on the calendar. Yet.</h3><p>Try a different search or check back soon — your next favorite is out there.</p>{isAdmin && <button className="button button-primary" onClick={() => setEventForm({ values: emptyEvent })}>Create the first event <span>↗</span></button>}</div>}
           </section>
-          <footer className="site-footer"><a className="brand" href="#"><span className="brand-mark">e</span> encore<span className="brand-period">.</span></a><span>THE BEST STORIES START WITH “REMEMBER THAT NIGHT?”</span><span>© 2025 ENCORE</span></footer>
+          <footer className="site-footer"><a className="brand" href="#"><span className="brand-mark">s</span> sangama</a><span>THE BEST STORIES START WITH “REMEMBER THAT NIGHT?”</span><span>© 2026 SANGAMA</span></footer>
         </> : <section className="bookings-page">
           <div className="eyebrow"><span className="eyebrow-dot" /> YOUR GOOD PLANS</div><div className="section-heading"><div><h1>Your tickets. Your <em>moments.</em></h1><p className="section-subtitle">Everything you’ve booked, all in one place.</p></div><button className="button button-dark" onClick={() => setPage("events")}>Find another night <span>↗</span></button></div>
           {bookings.length ? <div className="booking-list">{bookings.map((item) => {
             const canCancel = item.status === "confirmed" && new Date(item.startsAt) > new Date();
-            return <article className="booking-card" key={item.id}><div className={`booking-mark event-tone-${item.id % 4}`}>✳</div><div className="booking-details"><span className="booking-code">ENCORE TICKET · #{String(item.id).padStart(5, "0")}</span><h3>{item.eventName}</h3><p>{formatDate(item.startsAt)} · {item.venue}</p><div className="booking-facts"><span>{item.tickets} {item.tickets === 1 ? "ticket" : "tickets"}</span><span>{money(item.totalPrice)}</span><span>Booked {formatDate(item.bookedAt, { month: "short", day: "numeric", year: "numeric" })}</span></div></div><div className="booking-side"><span className={`status-pill status-${item.status}`}>{item.status}</span>{canCancel && <button className="cancel-button" onClick={() => cancelBooking(item.id)}>Cancel booking</button>}</div></article>;
+            return <article className="booking-card" key={item.id}><div className={`booking-mark event-tone-${item.id % 4}`}>✳</div><div className="booking-details"><span className="booking-code">SANGAMA TICKET · #{String(item.id).padStart(5, "0")}</span><h3>{item.eventName}</h3><p>{formatDate(item.startsAt)} · {item.venue}</p><div className="booking-facts"><span>{item.tickets} {item.tickets === 1 ? "ticket" : "tickets"}</span><span>{money(item.totalPrice)}</span><span>Booked {formatDate(item.bookedAt, { month: "short", day: "numeric", year: "numeric" })}</span></div></div><div className="booking-side"><span className={`status-pill status-${item.status}`}>{item.status}</span>{canCancel && <button className="cancel-button" onClick={() => cancelBooking(item.id)}>Cancel booking</button>}</div></article>;
           })}</div> : <div className="empty-state"><div className="empty-mark">↗</div><h3>Your next favorite is still out there.</h3><p>When you find a show worth going to, your tickets will show up here.</p><button className="button button-primary" onClick={() => setPage("events")}>Explore what's on <span>↗</span></button></div>}
         </section>}
       </main>

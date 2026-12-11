@@ -1,6 +1,6 @@
-# Encore — Event Ticket Booking
+# Sangama — Event Ticket Booking
 
-Encore is a full-stack event ticket booking application. Members can discover upcoming events, search by event details and price/date range, reserve tickets, and manage cancellations. Administrators can create and edit events, manage inventory, and remove events that do not have bookings.
+Sangama is a full-stack event ticket booking application. Members can discover upcoming events, search by event details and price/date range, reserve tickets, and manage cancellations. Administrators can create and edit events, manage inventory, and remove events that do not have bookings.
 
 ## Stack
 
@@ -87,11 +87,11 @@ The suite covers registration and login, authorization, duplicate event codes (i
 
 Sign-in and event-discovery screenshots captured from the running application. Event artwork is loaded from Unsplash; the gradient overlays remain as a fallback if remote images are unavailable.
 
-![Encore sign-in screen](./screenshots/sign-in.png)
+![Sangama sign-in screen](./screenshots/sign-in.png)
 
-![Encore event discovery and admin controls](./screenshots/event-discovery.png)
+![Sangama event discovery and admin controls](./screenshots/event-discovery.png)
 
-![Encore mobile event discovery](./screenshots/event-discovery-mobile.png)
+![Sangama mobile event discovery](./screenshots/event-discovery-mobile.png)
 
 ## My AI Usage
 
