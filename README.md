@@ -1,5 +1,9 @@
 # Sangama — Event Ticket Booking
 
+## Live demo
+
+[Open the live demo](https://sangama-event-booking-production.up.railway.app)
+
 Sangama is a full-stack event ticket booking application. Members can discover upcoming events, search by event details and price/date range, reserve tickets, and manage cancellations. Administrators can create and edit events, manage inventory, and remove events that do not have bookings.
 
 ## Stack
