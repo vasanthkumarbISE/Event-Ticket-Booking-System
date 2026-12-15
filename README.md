@@ -1,5 +1,7 @@
 # Sangama — Event Ticket Booking
 
+[![CI](https://github.com/vasanthkumarbISE/Event-Ticket-Booking-System/actions/workflows/ci.yml/badge.svg)](https://github.com/vasanthkumarbISE/Event-Ticket-Booking-System/actions/workflows/ci.yml)
+
 ## Live demo
 
 [Open the live demo](https://sangama-event-booking-production.up.railway.app)
